@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Altexel Speed Test</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f0f2f5; font-family: 'Segoe UI', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .speed-card { max-width: 500px; width: 100%; border: none; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); background: #fff; padding: 30px; }
+        .speed-value { font-size: 4.5rem; font-weight: 800; color: #0d6efd; line-height: 1; }
+        .speed-unit { font-size: 1.2rem; color: #6c757d; font-weight: 500; }
+        .test-box { border-radius: 15px; background: #f8f9fa; padding: 15px; margin-bottom: 20px; }
+        .progress { height: 8px; border-radius: 10px; margin-top: 10px; display: none; }
+        #start-btn { font-weight: 700; height: 55px; border-radius: 12px; transition: 0.3s; }
+        .label-text { font-size: 0.9rem; text-transform: uppercase; color: #adb5bd; letter-spacing: 1px; font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<div class="speed-card text-center">
+    <h3 class="mb-4">İnternet Sürəti</h3>
+
+    <div class="test-box">
+        <div class="label-text">Download (Yükləmə)</div>
+        <div class="d-flex justify-content-center align-items-baseline">
+            <span id="download-speed" class="speed-value">0</span>
+            <span class="speed-unit ms-2">Mbps</span>
+        </div>
+        <div class="progress" id="download-progress-container">
+            <div id="download-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <div class="test-box">
+        <div class="label-text">Upload (Göndərmə)</div>
+        <div class="d-flex justify-content-center align-items-baseline">
+            <span id="upload-speed" class="speed-value">0</span>
+            <span class="speed-unit ms-2">Mbps</span>
+        </div>
+        <div class="progress" id="upload-progress-container">
+            <div id="upload-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary btn-lg w-100" id="start-btn">TESTİ BAŞLAT</button>
+    <p id="status" class="mt-3 text-secondary small text-uppercase">Hazır</p>
+</div>
+
+
+<script>
+  const startBtn = document.getElementById('start-btn');
+const statusText = document.getElementById('status');
+
+// Cloudflare Test URL-ləri
+const downloadURL = "https://speed.cloudflare.com/__down?bytes=15000000"; // 15MB-a endirdik
+const uploadURL = "https://speed.cloudflare.com/__up";
+
+startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    statusText.innerText = "Test başlayır...";
+    
+    await runDownloadTest();
+    await runUploadTest();
+    
+    startBtn.disabled = false;
+    statusText.innerText = "Test tamamlandı!";
+});
+
+async function runDownloadTest() {
+    const display = document.getElementById('download-speed');
+    const bar = document.getElementById('download-bar');
+    document.getElementById('download-progress-container').style.display = 'flex';
+
+    const startTime = performance.now();
+    try {
+        const response = await fetch(downloadURL + "&cb=" + Date.now());
+        const reader = response.body.getReader();
+        const contentLength = 15000000; 
+        let receivedLength = 0;
+
+        while(true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            
+            receivedLength += value.length;
+            const currentTime = performance.now();
+            const durationSoFar = (currentTime - startTime) / 1000;
+            
+            // CANLI HESABLAMA: Hər saniyə sürəti yeniləyirik
+            if (durationSoFar > 0.1) {
+                const currentMbps = ((receivedLength * 8) / durationSoFar / (1024 * 1024)).toFixed(2);
+                display.innerText = currentMbps;
+            }
+
+            let percent = (receivedLength / contentLength) * 100;
+            bar.style.width = percent + "%";
+        }
+    } catch (e) {
+        statusText.innerText = "Download xətası!";
+    }
+}
+
+async function runUploadTest() {
+    const display = document.getElementById('upload-speed');
+    const bar = document.getElementById('upload-bar');
+    document.getElementById('upload-progress-container').style.display = 'flex';
+
+    const uploadSize = 2 * 1024 * 1024; // 2MB-a endirdik (daha sürətli nəticə üçün)
+    const data = new Uint8Array(uploadSize);
+    
+    statusText.innerText = "Upload ölçülür...";
+    const startTime = performance.now();
+    
+    try {
+        bar.style.width = '50%';
+        await fetch(uploadURL, {
+            method: 'POST',
+            body: data
+        });
+        
+        const endTime = performance.now();
+        bar.style.width = '100%';
+        const duration = (endTime - startTime) / 1000;
+        const speedMbps = ((uploadSize * 8) / duration / (1024 * 1024)).toFixed(2);
+        display.innerText = speedMbps;
+    } catch (e) {
+        statusText.innerText = "Upload xətası!";
+    }
+}
+</script>
+</body>
+</html>
